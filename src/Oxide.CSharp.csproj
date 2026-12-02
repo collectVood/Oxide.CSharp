@@ -54,7 +54,7 @@
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Target Name="ChangeAliasesOfStrongNameAssemblies" BeforeTargets="FindReferenceAssembliesForReferences;ResolveReferences">
     <ItemGroup>
-      <ReferencePath Condition="'%(FileName)' == 'Oxide.References'">
+      <ReferencePath Condition="'%(FileName)' == 'Oxide.References' Or ('%(FileName)' == 'Newtonsoft.Json' And '$(TargetFramework)' == 'net11.0')">
         <Aliases>References</Aliases>
       </ReferencePath>
     </ItemGroup>
