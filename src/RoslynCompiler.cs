@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection.Metadata;
 using System.Text;
 using Ferrite.Mods;
 using Microsoft.CodeAnalysis;
@@ -29,12 +30,14 @@ namespace Oxide.CSharp
             CSharpParseOptions parseOptions = new(LanguageVersion.CSharp14, preprocessorSymbols: symbols);
             SyntaxTree globalUsings = CSharpSyntaxTree.ParseText(SourceText.From(ModFix.GlobalUsings, Encoding.UTF8), parseOptions, "FerriteGlobalUsings.cs");
             List<SyntaxTree> pluginTrees = sources.Select(source => ParseFixed(source, parseOptions, symbols)).ToList();
-            List<MetadataReference> metadataReferences = MetadataReferences(references);
+            List<PortableExecutableReference> serverReferences = ServerReferences(references);
+            SyntaxTree accessChecks = IgnoreAccessChecksTo(serverReferences, parseOptions);
+            List<MetadataReference> metadataReferences = FrameworkReferences.Value.Concat(serverReferences).ToList();
             List<CompilerError> errors = new();
 
             while (pluginTrees.Count > 0)
             {
-                CSharpCompilation compilation = CSharpCompilation.Create(assemblyName, pluginTrees.Append(globalUsings), metadataReferences, CompilationOptions);
+                CSharpCompilation compilation = CSharpCompilation.Create(assemblyName, pluginTrees.Append(globalUsings).Append(accessChecks), metadataReferences, CompilationOptions);
                 using MemoryStream assembly = new();
                 using MemoryStream assemblySymbols = new();
                 EmitResult emitted = compilation.Emit(assembly, assemblySymbols, options: EmitOptions);
@@ -77,21 +80,42 @@ namespace Oxide.CSharp
             }
         }
 
-        private static List<MetadataReference> MetadataReferences(IReadOnlyList<CompilerFile> references)
+        private static List<PortableExecutableReference> ServerReferences(IReadOnlyList<CompilerFile> references)
         {
-            List<MetadataReference> metadataReferences = new(FrameworkReferences.Value);
-            foreach (CompilerFile reference in references)
-            {
-                if (FrameworkAssemblyPaths.ContainsKey(Path.GetFileNameWithoutExtension(reference.Name)))
-                {
-                    continue;
-                }
-
-                metadataReferences.Add(MetadataReference.CreateFromImage(reference.Data, filePath: reference.Name));
-            }
-
-            return metadataReferences;
+            return references
+                .Where(reference => !FrameworkAssemblyPaths.ContainsKey(Path.GetFileNameWithoutExtension(reference.Name)))
+                .Select(reference => MetadataReference.CreateFromImage(reference.Data, filePath: reference.Name))
+                .ToList();
         }
+
+        private static SyntaxTree IgnoreAccessChecksTo(IEnumerable<PortableExecutableReference> references, CSharpParseOptions parseOptions)
+        {
+            IEnumerable<string> attributes = references
+                .Select(AssemblyName)
+                .Distinct()
+                .Select(name => $"[assembly: global::System.Runtime.CompilerServices.IgnoresAccessChecksTo(\"{name}\")]");
+            string source = string.Join("\n", attributes) + "\n" + IgnoresAccessChecksToAttributeSource;
+            return CSharpSyntaxTree.ParseText(SourceText.From(source, Encoding.UTF8), parseOptions, "FerriteIgnoresAccessChecksTo.cs");
+        }
+
+        private static string AssemblyName(PortableExecutableReference reference)
+        {
+            MetadataReader reader = ((AssemblyMetadata)reference.GetMetadata()).GetModules()[0].GetMetadataReader();
+            return reader.GetString(reader.GetAssemblyDefinition().Name);
+        }
+
+        private const string IgnoresAccessChecksToAttributeSource = """
+            namespace System.Runtime.CompilerServices
+            {
+                [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+                internal sealed class IgnoresAccessChecksToAttribute : global::System.Attribute
+                {
+                    public IgnoresAccessChecksToAttribute(string assemblyName)
+                    {
+                    }
+                }
+            }
+            """;
 
         private static CompilerError ToCompilerError(Diagnostic diagnostic)
         {
