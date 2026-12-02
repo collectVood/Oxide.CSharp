@@ -401,6 +401,11 @@ namespace Oxide.Plugins
                     return;
                 }
 
+                if (IsUnityAssemblyMergedIntoFerrite(assemblyNameString))
+                {
+                    return;
+                }
+
                 Interface.Oxide.LogError($"Assembly referenced by {plugin.Name} plugin does not exist: {assemblyNameString}.dll");
                 plugin.CompilerErrors.Add($"Referenced assembly does not exist: {assemblyNameString}");
                 RemovePlugin(plugin);
@@ -441,6 +446,15 @@ namespace Oxide.Plugins
 
                 AddReference(plugin, reference.Name, referenceString);
             }
+        }
+
+        private static bool IsUnityAssemblyMergedIntoFerrite(string assemblyName)
+        {
+#if NET
+            return assemblyName == "UnityEngine" || assemblyName.StartsWith("UnityEngine.");
+#else
+            return false;
+#endif
         }
 
         private void AddReference(CompilablePlugin plugin, string reference, string referenceString)
