@@ -1,3 +1,4 @@
+#if !NET
 extern alias References;
 using System;
 using System.Collections.Generic;
@@ -645,3 +646,4 @@ namespace Oxide.CSharp
         }
     }
 }
+#endif

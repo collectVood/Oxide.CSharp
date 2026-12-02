@@ -74,7 +74,7 @@ namespace Oxide.Plugins
                     return;
                 }
 
-                LoadedAssembly = Assembly.Load(assembly, symbols);
+                LoadedAssembly = LoadIntoProcess(assembly, symbols);
                 isLoaded = true;
 
                 foreach (Action<bool> loadingCallbacks in loadCallbacks)
@@ -87,6 +87,13 @@ namespace Oxide.Plugins
                 IsLoading = false;
             });
         }
+
+#if NET
+        private static Assembly LoadIntoProcess(byte[] assembly, byte[] symbols) =>
+            PluginLoadContext.Shared.LoadFromStream(new MemoryStream(assembly), symbols == null ? null : new MemoryStream(symbols));
+#else
+        private static Assembly LoadIntoProcess(byte[] assembly, byte[] symbols) => Assembly.Load(assembly, symbols);
+#endif
 
         // TODO: Clean this up
         private void ValidateAssembly(Action<byte[], byte[]> callback)

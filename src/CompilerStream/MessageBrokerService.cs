@@ -1,3 +1,4 @@
+#if !NET
 extern alias References;
 using System;
 using System.IO;
@@ -223,3 +224,4 @@ namespace Oxide.CSharp.CompilerStream
         }
     }
 }
+#endif

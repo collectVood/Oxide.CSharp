@@ -12,20 +12,34 @@
     <PackageIconUrl>icon.png</PackageIconUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
-    <TargetFrameworks>net48;netstandard2.0;netstandard2.1</TargetFrameworks>
+    <TargetFrameworks>net48;netstandard2.0;netstandard2.1;net11.0</TargetFrameworks>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <NoWarn>NU1701</NoWarn>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
     <PackageReference Include="Oxide.Common" Version="2.0.47-develop" />
     <PackageReference Include="Oxide.Core" Version="2.0.4152-develop" />
     <PackageReference Include="Oxide.References" Version="2.0.3809-develop">
       <PrivateAssets>contentfiles;analyzers;build</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Oxide.Common" Version="2.1.0-ferrite*" />
+    <PackageReference Include="Oxide.Core" Version="2.1.0-ferrite*" />
+    <PackageReference Include="Oxide.References" Version="2.1.0-ferrite*">
+      <PrivateAssets>contentfiles;analyzers;build</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <Reference Include="Ferrite.Mods.Fix" HintPath="$(FerriteDir)\Ferrite.Mods.Fix.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\resources\icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
+  <Target Name="RequireFerriteDir" BeforeTargets="ResolveAssemblyReferences" Condition="'$(TargetFramework)' == 'net11.0' AND !Exists('$(FerriteDir)\Ferrite.Mods.Fix.dll')">
+    <Error Text="Set FerriteDir to a Ferrite server's bin folder to build net11.0." />
+  </Target>
   <Target Name="AddGitMetadaAssemblyAttributes" BeforeTargets="CoreGenerateAssemblyInfo">
     <Exec Command="git name-rev --name-only HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="True">
       <Output TaskParameter="ConsoleOutput" PropertyName="GitBranch" />

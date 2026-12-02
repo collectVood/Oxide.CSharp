@@ -5,6 +5,12 @@ using References::Mono.Cecil;
 
 namespace Oxide.CSharp;
 
+#if NET
+internal sealed class AssemblyResolver : DefaultAssemblyResolver
+{
+    public AssemblyResolver() => AddSearchDirectory(Interface.Oxide.ExtensionDirectory);
+}
+#else
 internal class AssemblyResolver : IAssemblyResolver
 {
     private readonly DefaultAssemblyResolver _resolver;
@@ -51,3 +57,4 @@ internal class AssemblyResolver : IAssemblyResolver
         _mscorlib.Dispose();
     }
 }
+#endif
